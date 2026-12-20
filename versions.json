@@ -1,5 +1,5 @@
 {
-  "ib_revision": "ea1b9c03ca9c8c1f40cc5fec8799ae0803d0586f",
+  "ib_revision": "792cf32dd796d9b09db2e840b6928e403c484b3e",
   "ib_files": {
     "COPYRIGHT.md": "495ede5dae9c1f4b367be861986837ebc804cb3f85392e24132e051d7e9522b1",
     "LICENSE": "b8f5a4cedf22285ef9202521bd88f965a35d405808ddb4af378c9e118c8e1370",
@@ -9,7 +9,7 @@
     "ib-sw.js": "e7dfc6bc89f726c566d31bbc3974008200db33c172f929ead3dc6f09a4011a56",
     "icon-192.png": "0867d971423cdeb3883eeac0589a5cbb67a4d9238135acd624ec57115223c78e",
     "icon-512.png": "b783f2ac646c33de1c481320d7b2f2cd13c7eafe845a1ab7b3e0c274d6a4a284",
-    "index.html": "595ebae9d26271d6373706a2b3c53cd6d17304b98009e64671d0cad031c2b049",
+    "index.html": "96493b3cfc1e0e6ba6a47e36d83f3496ae0b25db5774a5bbe1c5a32b89734d0a",
     "manifest.webmanifest": "a94e408c82b7b45afc18fd2217c2230d46d139db746f60bbf7f42e1c98407897"
   },
   "white_revision": "7ec80e589accb94c5a5a8cc721ec488046c8a2fd",

@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Itasca727/InternalBeyond-Me
-          ref: ea1b9c03ca9c8c1f40cc5fec8799ae0803d0586f
+          ref: 792cf32dd796d9b09db2e840b6928e403c484b3e
           path: upstream/ib
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -69,6 +69,8 @@ jobs:
         run: |
           cp -R base/dist upstream/white
           python fusion/build.py upstream --from-source
+          node upstream/ib/tests/gemini4-cache.cjs upstream/ib/index.html
+          node upstream/ib/tests/gemini4-cache.cjs fusion/dist/index.html
           node fusion/checks/site-smoke.cjs
           node fusion/checks/white-smoke.cjs
           python fusion/checks/release.py
