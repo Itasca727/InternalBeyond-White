@@ -38,7 +38,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Itasca727/DS-White-Inter
-          ref: 7ec80e589accb94c5a5a8cc721ec488046c8a2fd
+          ref: 00a63452669aa2be19abba024cda440a83794e3e
           path: inter
           persist-credentials: false
       - name: Prepare pinned WHITE Inter sources
