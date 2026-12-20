@@ -83,8 +83,128 @@ async function swcheck(path,scope,old){
     events.fetch({request:{url,method},respondWith(){throw Error('foreign or POST request captured')}});
  }
 }
+
+// Run the emitted worker against an isolated in-memory CacheStorage and network.
+// White may be loaded before its own, narrower service worker is installed.
+async function ibCacheRegression(worker,scope,upgrade){
+ const name='ibw1-ib-cache-v4',old='ibw1-ib-cache-v3',whiteCache='ibw1-white-inter-pwa-inter-v3.2.1';
+ const page=scope+'index.html',asset=scope+'apps/catalog.js',peer=scope+'whiteboard.js';
+ const nested=['white','white/','white/index.html','white/static/js/main.js','white/index.html?v=2'];
+ const stores=new Map(),events={},calls=[],writes=[],lookups=[],removed=[];
+ let online=true,claimed=false;
+ const put=(n,url,response)=>{
+   if(!stores.has(n))stores.set(n,new Map());
+   stores.get(n).set(url,response.clone());
+ };
+ if(upgrade){
+   put(old,scope+'white/index.html',new Response('polluted White'));
+   put(old,page,new Response('stale IB'));
+   put(whiteCache,scope+'white/index.html',new Response('White shell'));
+   put(whiteCache,asset,new Response('wrong owner'));
+   put('unrelated',page,new Response('wrong owner'));
+   put('ib-cache-v3',page,new Response('original IB'));
+ }
+ const caches={
+   keys:async()=>[...stores.keys()],
+   delete:async n=>{removed.push(n);return stores.delete(n)},
+   open:async n=>({put:async(r,v)=>{writes.push([n,r.url]);put(n,r.url,v)}}),
+   match:async(r,o={})=>{
+     lookups.push(o.cacheName);
+     const key=u=>{const parsed=new URL(u);if(o.ignoreSearch)parsed.search='';return parsed.href};
+     for(const store of o.cacheName?[stores.get(o.cacheName)]:stores.values())
+       for(const [u,v] of store||[])if(key(u)===key(r.url))return v.clone();
+   }
+ };
+ vm.runInNewContext(worker,{
+   self:{registration:{scope},location:{origin:new URL(scope).origin},addEventListener:(k,f)=>events[k]=f,
+     skipWaiting(){},clients:{claim(){claimed=true}}},
+   caches,URL,Response,fetch:async r=>{
+     calls.push(r.url);
+     if(!online)throw Error('offline');
+     return new Response('network '+r.url);
+   },setTimeout:(fn,ms)=>setTimeout(fn,ms).unref(),clearTimeout
+ });
+ events.install({});
+ let activation;events.activate({waitUntil:p=>activation=p});await activation;
+ assert(claimed);assert.deepEqual(removed,upgrade?[old]:[]);
+ if(upgrade){
+   assert(!stores.has(old));
+   assert.equal(await stores.get(whiteCache).get(scope+'white/index.html').clone().text(),'White shell');
+   assert(stores.has('unrelated')&&stores.has('ib-cache-v3'));
+ }
+ function dispatch(url,mode='navigate',method='GET'){
+   let response;const waits=[];
+   events.fetch({request:{url,method,mode,destination:mode==='navigate'?'document':'script'},
+     respondWith:p=>{response=p},waitUntil:p=>waits.push(p)});
+   return {response,waits};
+ }
+ function bypass(url,mode,method){
+   const before=[calls.length,writes.length,lookups.length];
+   const r=dispatch(url,mode,method);
+   assert.equal(r.response,undefined,'IB captured '+url);
+   assert.equal(r.waits.length,0);
+   assert.deepEqual([calls.length,writes.length,lookups.length],before);
+ }
+ function checkWhite(){
+   for(const rel of nested)bypass(scope+rel,rel.endsWith('.js')?'cors':'navigate');
+ }
+ async function body(url,mode){
+   const r=dispatch(url,mode);
+   assert(r.response,'IB did not handle '+url);
+   const text=await (await r.response).text();
+   await Promise.all(r.waits);await new Promise(setImmediate);
+   return text;
+ }
+ checkWhite();
+ bypass('https://api.deepseek.com/anthropic/v1/messages','cors');
+ bypass(page,'cors','POST');
+ if(new URL(scope).pathname!=='/')bypass(new URL('../sibling/index.html',scope).href,'navigate');
+ assert(!stores.has(name),'White first load polluted IB cache');
+ online=false;checkWhite();
+ // A cold cache must not return a sibling app or the previous release.
+ assert.match(await body(page,'navigate'),/没有离线副本/);
+ await assert.rejects(dispatch(asset,'cors').response,/offline/);
+ online=true;
+ for(const [url,mode] of [[page,'navigate'],[asset,'cors'],[peer,'cors']])
+   assert.equal(await body(url,mode),'network '+url);
+ assert.deepEqual([...stores.get(name).keys()],[page,asset,peer]);
+ online=false;
+ assert.equal(await body(page+'?v=2','navigate'),'network '+page);
+ assert.equal(await body(asset,'cors'),'network '+asset);
+ checkWhite();
+ assert(lookups.length&&lookups.every(n=>n===name));
+ assert(writes.length&&writes.every(([n])=>n===name));
+ if(upgrade)assert.equal(await stores.get(whiteCache).get(scope+'white/index.html').clone().text(),'White shell');
+}
+async function checkIBTemplates(main,worker){
+ const shown=[...main.matchAll(/<pre\b[^>]*>(\/\* InternalBeyond Mobile — ib-sw\.js[\s\S]*?)<\/pre>/g)];
+ assert.equal(shown.length,2);
+ for(const [,code] of shown)
+   assert.equal(code.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&'),worker);
+ const declarations=[...main.matchAll(/var _IB_SW_TPL="(?:\\.|[^"\\])*";/g)];
+ assert.equal(declarations.length,1);
+ // Execute the actual pinned download click binding, not just a string comparison.
+ const start=main.indexOf("try{var _swb=document.getElementById('pwa-sw-dl');");
+ const end=main.indexOf('/* 工具分区 */',start);
+ assert(start>=0&&end>start);
+ let click,blob,link;
+ vm.runInNewContext(declarations[0][0]+'\n'+main.slice(start,end),{
+   Blob,URL:{createObjectURL:b=>{blob=b;return 'blob:test'}},
+   document:{getElementById:()=>({addEventListener:(kind,fn)=>{assert.equal(kind,'click');click=fn}}),
+     createElement:()=>link={click(){},remove(){}},body:{appendChild(){}}},
+   setTimeout(){},toast(){throw Error('download failed')}
+ });
+ assert(click);click();assert.equal(link.download,'ib-sw.js');assert(blob);
+ const downloaded=await blob.text();
+ assert.equal(downloaded,worker);
+ for(const scope of ['https://host.test/fusion/','https://host.test/']){
+   await ibCacheRegression(worker,scope,false);
+   await ibCacheRegression(downloaded,scope,true);
+ }
+}
 (async()=>{
  await swcheck('fusion/dist/ib-sw.js','https://host.test/fusion/','ibw1-ib-cache-old');
  await swcheck('fusion/dist/white/sw.js','https://host.test/fusion/white/','ibw1-white-inter-pwa-old');
- console.log('PASS scoped cache cleanup and request boundaries');
+ await checkIBTemplates(main,read('fusion/dist/ib-sw.js'));
+ console.log('PASS scoped cache cleanup, nested first load, offline fallback, upgrade and PWA download');
 })().catch(e=>{console.error(e.message);process.exitCode=1});

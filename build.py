@@ -5,6 +5,7 @@ Use ib/ with white.zip (verified artifact) or white/ (--from-source in CI).
 No git writes or network access. Does not operate in either source checkout.
 """
 import hashlib
+import html
 import json
 from pathlib import Path
 import re
@@ -76,9 +77,15 @@ sw = sw.replace('n.origin===self.location.origin', 'n.origin===self.location.ori
 sw = re.sub(r'caches\.match\(([^()]+)\)', r'caches.match(\1,{cacheName:CACHE})', sw)
 write(WHITE/'sw.js', sw)
 ibsw = read(IB/'ib-sw.js')
-ibsw = ibsw.replace("ib-cache-v3", "ibw1-ib-cache-v3")
+ibsw = replace_once(ibsw, "ib-cache-v3", "ibw1-ib-cache-v4")
 ibsw = replace_once(ibsw, 'k!==IB_CACHE', "k.startsWith('ibw1-ib-cache-')&&k!==IB_CACHE")
-ibsw = replace_once(ibsw, 'u.origin!==self.location.origin', 'u.origin!==self.location.origin||!e.request.url.startsWith(self.registration.scope)')
+# The root registration also covers the nested White app before its own worker installs.
+ibsw = replace_once(ibsw, 'u.origin!==self.location.origin',
+    "u.origin!==self.location.origin||!e.request.url.startsWith(self.registration.scope)"
+    "||u.pathname===new URL('white',self.registration.scope).pathname"
+    "||u.pathname.startsWith(new URL('white/',self.registration.scope).pathname)")
+if ibsw.count('{ignoreSearch:true}') != 2:
+    raise ValueError('Unexpected IB offline cache lookups')
 ibsw = ibsw.replace('{ignoreSearch:true}', '{ignoreSearch:true,cacheName:IB_CACHE}')
 write(OUT/'ib-sw.js', ibsw)
 
@@ -88,9 +95,15 @@ s = s.replace('localStorage.', 'ibwLocal.')
 for name in ('InternalBeyondDB','IB_LibCache','IB_SndVoice','IB_Gallery','IB_Media','IB_GardenBake'):
     assert name in s
     s = s.replace(name, 'IBW1_'+name)
-# The two help pages and their export button contain an old SW template.
-s = s.replace("ib-cache-v2", "ibw1-ib-cache-v2")
-s = s.replace("k!==IB_CACHE", "k.startsWith('ibw1-ib-cache-')&&k!==IB_CACHE")
+# Render both help snippets and the download from the exact emitted worker.
+s, n = re.subn(r'(<pre\b[^>]*>)/\* InternalBeyond Mobile — ib-sw\.js[\s\S]*?(</pre>)',
+    lambda m: m[1]+html.escape(ibsw, quote=False)+m[2], s)
+if n != 2:
+    raise ValueError('Unexpected IB PWA help templates')
+s, n = re.subn(r'var _IB_SW_TPL="(?:\\.|[^"\\])*";',
+    lambda m: 'var _IB_SW_TPL='+json.dumps(ibsw).replace('<', r'\u003c')+';', s)
+if n != 1:
+    raise ValueError('Unexpected IB PWA download template')
 s = s.replace("运行文件放在同一目录", "融合版请保留整个发布包及 white 子目录，以下仅介绍原版 IB。运行文件放在同一目录")
 s = replace_once(s, '<script id="ib-splash-precheck">', '<script>\n'+part('storage.js')+'</script>\n<script id="ib-splash-precheck">')
 s = replace_once(s, '<title>InternalBeyond · Mobile</title>', '<title>InternalBeyond · White</title>')
