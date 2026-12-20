@@ -12,7 +12,8 @@
     "index.html": "595ebae9d26271d6373706a2b3c53cd6d17304b98009e64671d0cad031c2b049",
     "manifest.webmanifest": "a94e408c82b7b45afc18fd2217c2230d46d139db746f60bbf7f42e1c98407897"
   },
-  "white_revision": "7ec80e589accb94c5a5a8cc721ec488046c8a2fd",
+  "white_revision": "00a63452669aa2be19abba024cda440a83794e3e",
+  "white_artifact_revision": "7ec80e589accb94c5a5a8cc721ec488046c8a2fd",
   "white_artifact_id": 17342553287,
   "white_zip_sha256": "2a3b33cda11e862c51ec3385b5098ecf67304657dad57d1ff07ef946bfb4f63f"
 }
