@@ -1,0 +1,18 @@
+{
+  "ib_revision": "ea1b9c03ca9c8c1f40cc5fec8799ae0803d0586f",
+  "ib_files": {
+    "COPYRIGHT.md": "495ede5dae9c1f4b367be861986837ebc804cb3f85392e24132e051d7e9522b1",
+    "LICENSE": "b8f5a4cedf22285ef9202521bd88f965a35d405808ddb4af378c9e118c8e1370",
+    "apps/catalog.js": "af257e2afc2b7a35d3e0d79174d5e8f0e3691c2f237a8eb237de893fafa4954e",
+    "apps/catalog.json": "038e46e91897ecf20ba1b3b431cd1ab8b22550d4ac311075cc0e825423376663",
+    "apps/ib-app-cinema.js": "c30eee90e2950c83e449fe60dc83002b2f895a4425d066bbab39b91b2e71711c",
+    "ib-sw.js": "e7dfc6bc89f726c566d31bbc3974008200db33c172f929ead3dc6f09a4011a56",
+    "icon-192.png": "0867d971423cdeb3883eeac0589a5cbb67a4d9238135acd624ec57115223c78e",
+    "icon-512.png": "b783f2ac646c33de1c481320d7b2f2cd13c7eafe845a1ab7b3e0c274d6a4a284",
+    "index.html": "595ebae9d26271d6373706a2b3c53cd6d17304b98009e64671d0cad031c2b049",
+    "manifest.webmanifest": "a94e408c82b7b45afc18fd2217c2230d46d139db746f60bbf7f42e1c98407897"
+  },
+  "white_revision": "7ec80e589accb94c5a5a8cc721ec488046c8a2fd",
+  "white_artifact_id": 17342553287,
+  "white_zip_sha256": "2a3b33cda11e862c51ec3385b5098ecf67304657dad57d1ff07ef946bfb4f63f"
+}

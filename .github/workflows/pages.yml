@@ -1,0 +1,90 @@
+name: Build and publish InternalBeyond White
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ib-white-pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: fusion
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Itasca727/InternalBeyond-Me
+          ref: ea1b9c03ca9c8c1f40cc5fec8799ae0803d0586f
+          path: upstream/ib
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: christinemal721-spec/DS-WHITE
+          ref: 953d2ff0b7e1d3e0c0bee0a6ab1a1937da081ac0
+          path: base
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Itasca727/DS-White-Min
+          ref: 2300d2bdc8709511bac98b0e8853db78780b2617
+          path: min-source
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Itasca727/DS-White-Inter
+          ref: 7ec80e589accb94c5a5a8cc721ec488046c8a2fd
+          path: inter
+          persist-credentials: false
+      - name: Prepare pinned WHITE Inter sources
+        run: |
+          python -m pip install cairosvg
+          python inter/patch/apply_min.py min-source/.github/workflows/deploy.yml base
+          python inter/patch/apply.py base
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+          package_json_file: base/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: base/pnpm-lock.yaml
+      - name: Test context accounting and compression
+        run: |
+          node --experimental-strip-types --test inter/tests/inter-core.test.mjs
+          (cd base && node --experimental-strip-types --test tests/min-v3-context.test.mjs)
+      - name: Build WHITE
+        working-directory: base
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm type
+          pnpm build
+      - name: Assemble and test the integrated site
+        run: |
+          cp -R base/dist upstream/white
+          python fusion/build.py upstream --from-source
+          node fusion/checks/site-smoke.cjs
+          node fusion/checks/white-smoke.cjs
+          python fusion/checks/release.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: fusion/dist
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

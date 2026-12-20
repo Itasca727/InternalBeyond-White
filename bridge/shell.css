@@ -1,0 +1,47 @@
+#dswi-shell-open {
+  box-sizing:border-box; width:100%; text-align:left; color:var(--tx); font:inherit;
+  border:1px solid var(--panel-line); border-radius:20px; background:var(--panel);
+  padding:17px 18px; margin:0 0 12px; cursor:pointer; position:relative;
+  -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px);
+}
+#dswi-shell-open .li-sub { display:block; font-size:.83rem; color:var(--tx2,var(--tx)); }
+#dswi-shell-open .li-main { flex:1; min-width:0; }
+#dswi-shell-open .li-ava { display:block; border-radius:15px; object-fit:cover; }
+#dswi-shell-open > svg { color:var(--tx2,var(--tx)); opacity:.78; flex:none; }
+#dswi-shell-open:active { background:var(--soft); }
+#dswi-shell-open:focus-visible,#dswi-shell-window button:focus-visible { outline:2px solid #5684c3; outline-offset:-3px; }
+html.dswi-shell-active,html.dswi-shell-active body { overflow:hidden!important; overscroll-behavior:none; }
+#dswi-shell-window {
+  --paper:#fff; --ink:#374253; --line:#e9ecf2; --tap:#edf1f7;
+  position:fixed; top:var(--vvy,0); left:0; right:auto; bottom:auto; inset-inline-start:0;
+  padding:0; margin:0; border:0; border-radius:0; box-sizing:border-box;
+  width:100%; height:var(--vvh,100dvh); max-width:none; max-height:none;
+  background:var(--paper); color:var(--ink); overflow:hidden; overscroll-behavior:none;
+  font:400 1rem/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
+}
+#dswi-shell-window.dswi-shell-dark { --paper:#15171b; --ink:#e4e9f2; --line:#303337; --tap:#353942; }
+#dswi-shell-window:not([open]), #dswi-shell-window [hidden] { display:none!important; }
+#dswi-shell-window[open] { display:flex; flex-direction:column; }
+#dswi-shell-window::backdrop { background:var(--paper,#fff); }
+#dswi-shell-window nav {
+  display:flex; flex:none; justify-content:space-between; align-items:center;
+  padding:env(safe-area-inset-top,0px) max(8px,env(safe-area-inset-right,0px)) 0 max(8px,env(safe-area-inset-left,0px));
+  border-bottom:1px solid var(--line); background:var(--paper); color:var(--ink);
+}
+#dswi-shell-window button {
+  font:inherit; font-size:14px; display:inline-flex; align-items:center; gap:7px; color:inherit;
+  cursor:pointer; border:none; border-radius:10px; background:none; min-height:42px;
+  padding:0 11px; margin:0; touch-action:manipulation;
+}
+#dswi-shell-window button:active, #dswi-shell-window #dswi-shell-retry { background:var(--tap); }
+@media (hover:hover) {
+  #dswi-shell-open:hover { border-color:var(--tx3); }
+  #dswi-shell-window button:hover { background:var(--tap); }
+}
+#dswi-shell-window nav svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; }
+#dswi-shell-stage { position:relative; flex:1; min-height:0; margin:0 0 env(safe-area-inset-bottom,0px); }
+#dswi-shell-frame,#dswi-shell-state { position:absolute; inset:0; display:block; margin:0; width:100%; height:100%; border:0; }
+#dswi-shell-state { z-index:1; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:10px; background:var(--paper); text-align:center; }
+#dswi-shell-state img { border-radius:16px; }
+#dswi-shell-note { margin:5px 20px; font-size:14px; line-height:1.6; }
+#dswi-shell-direct { color:var(--ink); font-size:14px; text-underline-offset:4px; padding:10px; }
