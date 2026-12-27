@@ -2,11 +2,13 @@ name: Build and publish InternalBeyond White
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: ib-white-pages
+  group: ib-white-pages-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
@@ -20,7 +22,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Itasca727/InternalBeyond-Me
-          ref: ea1b9c03ca9c8c1f40cc5fec8799ae0803d0586f
+          ref: 50bbc68f23acbec083b757e4c11b09e789e68f2b
           path: upstream/ib
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -38,14 +40,21 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Itasca727/DS-White-Inter
-          ref: 7ec80e589accb94c5a5a8cc721ec488046c8a2fd
+          ref: 5f8d3f0f6e3d3a340f5ac22440722bf36e66c811
           path: inter
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: christinemal721-spec/DS-WHITE
+          ref: 158a9b0593844641337d8dc9f0628cb0e6a3fe1a
+          path: feature
           persist-credentials: false
       - name: Prepare pinned WHITE Inter sources
         run: |
           python -m pip install cairosvg
           python inter/patch/apply_min.py min-source/.github/workflows/deploy.yml base
           python inter/patch/apply.py base
+          python inter/patch/upstream.py base feature
       - uses: pnpm/action-setup@v4
         with:
           version: 10
@@ -58,24 +67,28 @@ jobs:
       - name: Test context accounting and compression
         run: |
           node --experimental-strip-types --test inter/tests/inter-core.test.mjs
-          (cd base && node --experimental-strip-types --test tests/min-v3-context.test.mjs)
       - name: Build WHITE
         working-directory: base
         run: |
           pnpm install --frozen-lockfile
+          node --experimental-strip-types --test tests/*.test.mjs
           pnpm type
           pnpm build
       - name: Assemble and test the integrated site
         run: |
           cp -R base/dist upstream/white
           python fusion/build.py upstream --from-source
+          node upstream/ib/tests/gemini4-cache.cjs upstream/ib/index.html
+          node upstream/ib/tests/gemini4-cache.cjs fusion/dist/index.html
           node fusion/checks/site-smoke.cjs
           node fusion/checks/white-smoke.cjs
           python fusion/checks/release.py
       - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
         with:
           path: fusion/dist
   publish:
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:

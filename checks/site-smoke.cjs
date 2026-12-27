@@ -79,11 +79,23 @@ async function swcheck(path,scope,old){
  vm.runInNewContext(read(path),ctx);
  let pending;events.activate({waitUntil:p=>pending=p});await pending;
  assert.deepEqual(removed,[old]);
- for(const [method,url] of [['POST',scope+'x'],['GET','https://api.deepseek.com/anthropic/v1/messages'],['GET','https://host.test/DS-White-Inter/static/main.js']]){
+ const ib=path.endsWith('ib-sw.js');
+ const name=vm.runInContext(ib?'IB_CACHE':'CACHE',ctx);
+ const other=ib?scope+'white/static/main.js':'https://host.test/fusion/static/main.js';
+ for(const [method,url] of [
+   ['POST',scope+'x'],['GET',other],['GET','https://host.test/fusion-sibling/static/main.js'],
+   ['GET','https://api.deepseek.com/anthropic/v1/messages'],['GET','https://host.test/DS-White-Inter/static/main.js']
+ ]){
     events.fetch({request:{url,method},respondWith(){throw Error('foreign or POST request captured')}});
  }
+ assert.equal(name,ib?'ibw1-ib-cache-v4':'ibw1-white-inter-pwa-inter-v3.3.1');
+ const hit=new Response('local');
+ ctx.fetch=async()=>{throw Error('offline')};
+ ctx.caches.match=async(req,opts)=>{assert.equal(opts.cacheName,name);return hit};
+ let result;
+ events.fetch({request:{method:'GET',url:scope+'static/main.js'},respondWith(p){result=p}});
+ assert.equal(await result,hit);
 }
-
 // Run the emitted worker against an isolated in-memory CacheStorage and network.
 // White may be loaded before its own, narrower service worker is installed.
 async function ibCacheRegression(worker,scope,upgrade){
