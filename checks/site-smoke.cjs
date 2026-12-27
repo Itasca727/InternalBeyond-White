@@ -88,7 +88,7 @@ async function swcheck(path,scope,old){
  ]){
     events.fetch({request:{url,method},respondWith(){throw Error('foreign or POST request captured')}});
  }
- assert.equal(name,ib?'ibw1-ib-cache-v4':'ibw1-white-inter-pwa-inter-v3.3.1');
+ assert.equal(name,ib?'ibw1-ib-cache-v4':'ibw1-white-inter-pwa-inter-v3.3.1-favorites');
  const hit=new Response('local');
  ctx.fetch=async()=>{throw Error('offline')};
  ctx.caches.match=async(req,opts)=>{assert.equal(opts.cacheName,name);return hit};

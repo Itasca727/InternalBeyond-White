@@ -24,8 +24,8 @@ for folder in (root,root/'white'):
         assert not ref.path.startswith('/') and (folder/ref.path).is_file(), url
 main,=list((root/'white/static/js').glob('main.*.js'))
 js=main.read_text()
-assert 'ibw1-white:inter:reply-favorites:v1' in js
+assert ':transaction' in js and 'navigator.locks.request' in js
 assert 'ibw1-white-inter-chat' in js
-for key in ('white-inter-chat', 'white-inter-appearance', 'white-kv', 'white-inter:api-key', 'white-inter:thinking-formats', 'white:inter:reply-favorite-groups:v1'):
+for key in ('white:inter:reply-favorites:v1', 'white-inter-chat', 'white-inter-appearance', 'white-kv', 'white-inter:api-key', 'white-inter:thinking-formats', 'white:inter:reply-favorite-groups:v1'):
     assert 'ibw1-'+key in js and key not in js.replace('ibw1-'+key, ''), key
 print('PASS', len(files), 'release files, relative links, licenses, isolated keys and credential checks')
