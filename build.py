@@ -87,6 +87,15 @@ ibsw = replace_once(ibsw, 'u.origin!==self.location.origin',
 if ibsw.count('{ignoreSearch:true}') != 2:
     raise ValueError('Unexpected IB offline cache lookups')
 ibsw = ibsw.replace('{ignoreSearch:true}', '{ignoreSearch:true,cacheName:IB_CACHE}')
+# Keep the worker alive until cache writes finish, including asset requests.
+ibsw = replace_once(ibsw, '  var net=fetch(e.request).then(function(r){if(r&&r.ok){var cp=r.clone();caches.open(IB_CACHE).then(function(c){c.put(e.request,cp)}).catch(function(){})}return r});', '''  var net=fetch(e.request);
+  e.waitUntil(net.then(function(r){
+    if(r&&r.ok){
+      var cp=r.clone();
+      return caches.open(IB_CACHE).then(function(c){return c.put(e.request,cp)});
+    }
+  }).catch(function(){}));''')
+ibsw = replace_once(ibsw, '    e.waitUntil(net.then(function(){},function(){}));/* 快速回退后让网络请求继续跑完、补写缓存 */', '')
 write(OUT/'ib-sw.js', ibsw)
 
 s = read(IB/'index.html')

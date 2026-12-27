@@ -92,9 +92,10 @@ async function swcheck(path,scope,old){
  const hit=new Response('local');
  ctx.fetch=async()=>{throw Error('offline')};
  ctx.caches.match=async(req,opts)=>{assert.equal(opts.cacheName,name);return hit};
- let result;
- events.fetch({request:{method:'GET',url:scope+'static/main.js'},respondWith(p){result=p}});
+ let result;const waits=[];
+ events.fetch({request:{method:'GET',url:scope+'static/main.js'},waitUntil:p=>waits.push(p),respondWith(p){result=p}});
  assert.equal(await result,hit);
+ await Promise.all(waits);
 }
 // Run the emitted worker against an isolated in-memory CacheStorage and network.
 // White may be loaded before its own, narrower service worker is installed.
@@ -163,6 +164,7 @@ async function ibCacheRegression(worker,scope,upgrade){
  async function body(url,mode){
    const r=dispatch(url,mode);
    assert(r.response,'IB did not handle '+url);
+   if(online)assert(r.waits.length,'cache write must extend fetch lifetime');
    const text=await (await r.response).text();
    await Promise.all(r.waits);await new Promise(setImmediate);
    return text;

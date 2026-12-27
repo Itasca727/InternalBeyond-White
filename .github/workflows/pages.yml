@@ -55,6 +55,8 @@ jobs:
           python inter/patch/apply_min.py min-source/.github/workflows/deploy.yml base
           python inter/patch/apply.py base
           python inter/patch/upstream.py base feature
+      - name: Apply pinned dependency updates
+        run: git -C base apply ../fusion/dependencies.patch
       - uses: pnpm/action-setup@v4
         with:
           version: 10
