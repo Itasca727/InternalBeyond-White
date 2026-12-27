@@ -13,9 +13,9 @@ const asPlain=o=>JSON.parse(JSON.stringify(o));
 function harness(code) {
   // Export the real Inter send function at its declaration before bootstrapping UI.
   // Persistence is the only replaced store function. No DOM rendering or real network.
-  const target=',t0=async(e,t)=>{let n=to(e);';
+  const target=',nT=async(e,t)=>{let n=tB(e);';
   assert.equal(code.split(target).length,2);
-  code=code.replace(target,';tS=async()=>{};globalThis.api={send:tJ,get:tr,set:ti,read:to,settings:u.t0,threshold:eA};return;let t0=async(e,t)=>{let n=to(e);');
+  code=code.replace(target,';t4=async()=>{};globalThis.api={send:nL,get:tD,set:tR,read:tB,settings:y.t0,threshold:e3};return;let nT=async(e,t)=>{let n=tB(e);');
   const document={currentScript:{tagName:'SCRIPT',src:'https://local.test/white/static/js/main.js'},documentElement:{classList:{},style:{},lang:'zh-CN'},visibilityState:'hidden',addEventListener(){},createElement:()=>({style:{},setAttribute(){}})};
   const map=new Map(), storage={setItem(k,v){map.set(k,String(v))},getItem(k){return map.get(k)??null}, removeItem(k){map.delete(k)}};
   const calls=[];

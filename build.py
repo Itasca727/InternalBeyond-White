@@ -24,7 +24,7 @@ def read(p):
     return p.read_text(encoding='utf-8')
 def write(p, s):
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(s, encoding='utf-8')
+    p.write_text(s, encoding='utf-8', newline='\n')
 def part(name):
     return read(HERE / 'bridge' / name)
 def replace_once(s, before, after):
@@ -65,20 +65,20 @@ core, = WHITE.glob('static/js/main.*.js')
 for p in [core, WHITE/'index.html']:
     original = read(p)
     s = original
-    for name in ('white-inter:', 'white-inter-chat', 'white:inter:', 'white:debug-backup-every'):
+    for name in ('white-inter:', 'white-inter-chat', 'white-inter-appearance', 'white-kv', 'white:inter:', 'white:debug-backup-every'):
         s = s.replace(name, 'ibw1-'+name)
     assert s.replace('ibw1-', '') == original
     assert s != original
     write(p, s)
 
-sw = read(WHITE/'sw.js').replace('white-inter-pwa-', 'ibw1-white-inter-pwa-')
-sw = sw.replace('n.origin===self.location.origin', 'n.origin===self.location.origin&&t.url.startsWith(self.registration.scope)')
-sw = re.sub(r'caches\.match\(([^()]+)\)', r'caches.match(\1,{cacheName:CACHE})', sw)
+sw = replace_once(read(WHITE/'sw.js'), 'white-inter-pwa-', 'ibw1-white-inter-pwa-')
+sw = replace_once(sw, 'n.origin===self.location.origin', 'n.origin===self.location.origin&&t.url.startsWith(self.registration.scope)')
+sw = replace_once(sw, 'caches.match(t)', 'caches.match(t,{cacheName:CACHE})')
 write(WHITE/'sw.js', sw)
 ibsw = read(IB/'ib-sw.js')
 ibsw = ibsw.replace("ib-cache-v3", "ibw1-ib-cache-v3")
 ibsw = replace_once(ibsw, 'k!==IB_CACHE', "k.startsWith('ibw1-ib-cache-')&&k!==IB_CACHE")
-ibsw = replace_once(ibsw, 'u.origin!==self.location.origin', 'u.origin!==self.location.origin||!e.request.url.startsWith(self.registration.scope)')
+ibsw = replace_once(ibsw, 'u.origin!==self.location.origin', 'u.origin!==self.location.origin||!e.request.url.startsWith(self.registration.scope)||e.request.url.startsWith(self.registration.scope+"white/")')
 ibsw = ibsw.replace('{ignoreSearch:true}', '{ignoreSearch:true,cacheName:IB_CACHE}')
 write(OUT/'ib-sw.js', ibsw)
 
