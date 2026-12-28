@@ -40,7 +40,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Itasca727/DS-White-Inter
-          ref: 0c7c7dd613fc7d203b293ad768cbb665609f5e49
+          ref: 32f4523f950731c2494d3406e522253e9e800891
           path: inter
           persist-credentials: false
       - uses: actions/checkout@v4
