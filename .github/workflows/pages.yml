@@ -66,6 +66,29 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: base/pnpm-lock.yaml
+      - name: Read pinned IB test revision
+        id: ib_tests
+        run: |
+          revision=$(node -p "require('./fusion/versions.json').ib_tests_revision")
+          [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+      - name: Checkout only the Gemini regression suite
+        uses: actions/checkout@v4
+        with:
+          repository: Itasca727/InternalBeyond-Me
+          ref: ${{ steps.ib_tests.outputs.revision }}
+          path: ib-tests
+          sparse-checkout: tests/gemini4-cache.cjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Install Playwright and Chromium
+        timeout-minutes: 6
+        run: |
+          python -m pip install playwright==1.66.1
+          python -m playwright install --with-deps chromium
+      - name: Test generated favorites across tabs and frames
+        timeout-minutes: 3
+        run: python inter/tests/favorites.py --source base/src/services/favorites.ts
       - name: Test context accounting and compression
         run: |
           node --experimental-strip-types --test inter/tests/inter-core.test.mjs
@@ -80,8 +103,8 @@ jobs:
         run: |
           cp -R base/dist upstream/white
           python fusion/build.py upstream --from-source
-          node upstream/ib/tests/gemini4-cache.cjs upstream/ib/index.html
-          node upstream/ib/tests/gemini4-cache.cjs fusion/dist/index.html
+          node ib-tests/tests/gemini4-cache.cjs upstream/ib/index.html
+          node ib-tests/tests/gemini4-cache.cjs fusion/dist/index.html
           node fusion/checks/site-smoke.cjs
           node fusion/checks/white-smoke.cjs
           python fusion/checks/release.py
