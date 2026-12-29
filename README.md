@@ -28,13 +28,60 @@
 - `versions.json` 记录 IB 文件校验值以及与当前源码对应的 White Inter 编译包信息。`NOTICE.md` 列出了原始代码、许可和所做调整。
 - `.github/workflows/pages.yml` 从指定 Git 提交构建 WHITE、Min 和 Inter，检查上下文、生成页面、运行融合测试。只有构建与测试都通过才会部署到 GitHub Pages。除发布任务外，工作流只有读取代码的权限。
 
-复现步骤与工作流一致。将本仓库签出到 `fusion/`，对应的 IB 源文件放在 `upstream/ib/`，按固定版本构建的 Inter 静态文件放在 `upstream/white/`。从共同的父目录运行，使用 Python 3.10+ 和 Node 22.14+，输出目录 `fusion/dist/` 须为空。
+### 从源码复现
 
-```sh
-python3 fusion/build.py upstream --from-source
+将本仓库检出为 `fusion/`，在它的父目录执行所有命令。确保 `fusion/dist/` 为空或不存在，且 `upstream/white/` 尚不存在。在新的工作目录用 Bash 执行，需 Git、Python 3.10+、Node.js 22.14+ 和 pnpm 10。覆盖脚本会修改 `base/`，重复构建请从干净的固定提交重新开始。以下命令与 [GitHub Actions](.github/workflows/pages.yml) 的源码构建顺序一致。
+
+```bash
+set -euo pipefail
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install cairosvg
+checkout_pin() {
+  git clone --no-checkout "https://github.com/$1.git" "$2"
+  git -C "$2" checkout --detach "$3"
+}
+checkout_pin christinemal721-spec/DS-WHITE base 953d2ff0b7e1d3e0c0bee0a6ab1a1937da081ac0
+checkout_pin Itasca727/DS-White-Min min-source 2300d2bdc8709511bac98b0e8853db78780b2617
+checkout_pin christinemal721-spec/DS-WHITE feature 158a9b0593844641337d8dc9f0628cb0e6a3fe1a
+ib=$(node -p "require('./fusion/versions.json').ib_revision")
+white=$(node -p "require('./fusion/versions.json').white_revision")
+checkout_pin Itasca727/InternalBeyond-Me upstream/ib "$ib"
+checkout_pin Itasca727/DS-White-Inter inter "$white"
+
+python inter/patch/apply_min.py min-source/.github/workflows/deploy.yml base
+python inter/patch/apply.py base
+python inter/patch/upstream.py base feature
+git -C base apply ../fusion/dependencies.patch
+
+revision=$(node -p "require('./fusion/versions.json').ib_tests_revision")
+[[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+git clone --no-checkout https://github.com/Itasca727/InternalBeyond-Me.git ib-tests
+git -C ib-tests sparse-checkout set --no-cone /tests/gemini4-cache.cjs
+git -C ib-tests checkout --detach "$revision"
+
+python -m pip install playwright==1.66.1
+python -m playwright install --with-deps chromium
+python inter/tests/favorites.py --source base/src/services/favorites.ts
+node --experimental-strip-types --test inter/tests/inter-core.test.mjs
+(
+  cd base
+  pnpm install --frozen-lockfile
+  node --experimental-strip-types --test tests/*.test.mjs
+  pnpm type
+  pnpm build
+)
+cp -R base/dist upstream/white
+python fusion/build.py upstream --from-source
+node ib-tests/tests/gemini4-cache.cjs upstream/ib/index.html
+node ib-tests/tests/gemini4-cache.cjs fusion/dist/index.html
 node fusion/checks/site-smoke.cjs
 node fusion/checks/white-smoke.cjs
-python3 fusion/checks/release.py
+python fusion/checks/release.py
 ```
+
+`dependencies.patch` 同时更新生成项目的依赖声明与锁文件，只应用一次。收藏测试使用 Python Playwright，打开真实 Chromium 标签页和框架，检查 Web Locks 写入排队、跨页同步、并发导入和失败回滚。已有兼容 Chromium 时可跳过浏览器安装，在运行测试前设置 `export CHROMIUM=/实际路径/chromium`。
+
+[versions.json](versions.json) 分开固定 IB 运行页面（`ib_revision`，当前 `50bbc68f23acbec083b757e4c11b09e789e68f2b`）、Inter 源码（`white_revision`，当前 `32f4523f950731c2494d3406e522253e9e800891`）和 Gemini 测试（`ib_tests_revision`，当前 `a744b94faa742b671fa720d9b3ea1ad90fce9665`）。用同一份测试分别检查原始 IB 和生成的融合页。不要用测试提交替换运行页面，也不要将测试目录复制到发布产物。
 
 也可把版本文件指定的历史构建包放在 `upstream/white.zip`，不加 `--from-source` 构建并校验原包。历史构建包可能过期，日常发布从固定的源代码重新构建。White 测试用内存里的模拟回复对比原版和融合版请求，不发送真实消息。
