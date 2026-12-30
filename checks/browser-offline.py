@@ -4,6 +4,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import os
 from pathlib import Path
 from threading import Event, Thread
+from time import monotonic, sleep
 from urllib.parse import urlsplit
 
 from playwright.sync_api import sync_playwright
@@ -76,18 +77,34 @@ def serve():
             thread.join()
 
 
+def wait_true(frame, expression, arg, description):
+    # Each poll must resolve the asynchronous browser API before testing its value.
+    deadline = monotonic() + 45
+    while monotonic() < deadline:
+        if frame.evaluate(expression, arg) is True:
+            return
+        sleep(0.1)
+    state = frame.evaluate("""async () => ({
+        controller: navigator.serviceWorker.controller?.scriptURL,
+        registrations: (await navigator.serviceWorker.getRegistrations()).map(r =>
+            [r.scope, r.active?.state, r.installing?.state, r.waiting?.state]),
+        caches: await caches.keys()
+    })""")
+    raise AssertionError(f'Timeout waiting for {description}: {state}')
+
+
 def controlled(frame, scope, worker):
-    frame.wait_for_function("""async ([scope, url]) => {
+    wait_true(frame, """async ([scope, url]) => {
         const sw = navigator.serviceWorker;
         const reg = await sw.getRegistration();
         return reg?.scope === scope && reg.active?.state === 'activated' &&
                reg.active.scriptURL === url && sw.controller === reg.active;
-    }""", arg=[scope, scope + worker])
+    }""", [scope, scope + worker], f'control by {scope + worker}')
 
 
 def cached(page, name, url):
-    page.wait_for_function("""async ([name, url]) =>
-        !!await caches.match(url, {cacheName: name})""", arg=[name, url])
+    wait_true(page, """async ([name, url]) =>
+        !!await caches.match(url, {cacheName: name})""", [name, url], f'{url} in {name}')
 
 
 def inventory(page):
@@ -114,8 +131,21 @@ def mount(page, url):
 
 
 def upgrade(frame, old):
-    frame.evaluate('async () => (await navigator.serviceWorker.getRegistration()).update().then(() => true)')
-    frame.wait_for_function('async old => !(await caches.has(old))', arg=old)
+    # update() may resolve while the replacement worker is still installing.
+    before = frame.evaluate_handle('navigator.serviceWorker.controller')
+    try:
+        frame.evaluate("""async () => {
+            const registration = await navigator.serviceWorker.getRegistration();
+            await registration.update();
+        }""")
+        wait_true(frame, """async ([before, old]) => {
+            const sw = navigator.serviceWorker;
+            const {active} = await sw.getRegistration();
+            return active !== before && active?.state === 'activated' &&
+                sw.controller === active && !(await caches.has(old));
+        }""", [before, old], f'replacement of {old}')
+    finally:
+        before.dispose()
 
 
 def exercise(browser, upgrade_case):
@@ -132,9 +162,9 @@ def exercise(browser, upgrade_case):
             first = page.goto(root, wait_until='domcontentloaded')
             assert first.ok and not first.from_service_worker
             controlled(page, root, 'ib-sw.js')
-            page.wait_for_function('''async ([url, scope]) =>
+            wait_true(page, '''async ([url, scope]) =>
                 (await navigator.serviceWorker.getRegistration(url))?.scope === scope
-            ''', arg=[entry, root])
+            ''', [entry, root], 'root scope before White registration')
             assert page.locator('#dswi-shell-frame').count() == 0
             assert './white/index.html' in (DIST / 'index.html').read_text()
             # A different app already cached these exact navigation URLs.
@@ -169,6 +199,8 @@ def exercise(browser, upgrade_case):
                 del previous['white/sw.js']
                 upgrade(frame, OLD_WHITE)
                 controlled(frame, white, 'sw.js')
+                cached(page, WHITE, entry)
+                cached(page, WHITE, main)
                 assert root + 'apps/catalog.js' in inventory(page)[IB]
                 warm = page.reload(wait_until='domcontentloaded')
                 assert warm.ok and warm.from_service_worker
