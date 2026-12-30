@@ -57,6 +57,10 @@ jobs:
           python inter/patch/upstream.py base feature
       - name: Apply pinned dependency updates
         run: git -C base apply ../fusion/dependencies.patch
+      - name: Stage archive regression against the generated sources
+        run: |
+          test ! -e base/tests/browser-archive.test.mjs
+          cp fusion/checks/browser-archive.test.mjs base/tests/browser-archive.test.mjs
       - uses: pnpm/action-setup@v4
         with:
           version: 10
@@ -108,6 +112,9 @@ jobs:
           node fusion/checks/site-smoke.cjs
           node fusion/checks/white-smoke.cjs
           python fusion/checks/release.py
+      - name: Check offline navigation and worker upgrades in Chromium
+        timeout-minutes: 5
+        run: python fusion/checks/browser-offline.py
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:

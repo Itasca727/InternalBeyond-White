@@ -53,6 +53,8 @@ python inter/patch/apply_min.py min-source/.github/workflows/deploy.yml base
 python inter/patch/apply.py base
 python inter/patch/upstream.py base feature
 git -C base apply ../fusion/dependencies.patch
+test ! -e base/tests/browser-archive.test.mjs
+cp fusion/checks/browser-archive.test.mjs base/tests/browser-archive.test.mjs
 
 revision=$(node -p "require('./fusion/versions.json').ib_tests_revision")
 [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
@@ -78,6 +80,7 @@ node ib-tests/tests/gemini4-cache.cjs fusion/dist/index.html
 node fusion/checks/site-smoke.cjs
 node fusion/checks/white-smoke.cjs
 python fusion/checks/release.py
+python fusion/checks/browser-offline.py
 ```
 
 `dependencies.patch` 同时更新生成项目的依赖声明与锁文件，只应用一次。收藏测试使用 Python Playwright，打开真实 Chromium 标签页和框架，检查 Web Locks 写入排队、跨页同步、并发导入和失败回滚。已有兼容 Chromium 时可跳过浏览器安装，在运行测试前设置 `export CHROMIUM=/实际路径/chromium`。
@@ -85,3 +88,7 @@ python fusion/checks/release.py
 [versions.json](versions.json) 分开固定 IB 运行页面（`ib_revision`，当前 `50bbc68f23acbec083b757e4c11b09e789e68f2b`）、Inter 源码（`white_revision`，当前 `32f4523f950731c2494d3406e522253e9e800891`）和 Gemini 测试（`ib_tests_revision`，当前 `a744b94faa742b671fa720d9b3ea1ad90fce9665`）。用同一份测试分别检查原始 IB 和生成的融合页。不要用测试提交替换运行页面，也不要将测试目录复制到发布产物。
 
 也可把版本文件指定的历史构建包放在 `upstream/white.zip`，不加 `--from-source` 构建并校验原包。历史构建包可能过期，日常发布从固定的源代码重新构建。White 测试用内存里的模拟回复对比原版和融合版请求，不发送真实消息。
+
+`checks/browser-offline.py` 复用收藏测试安装的 Chromium 和 Python Playwright。它在 localhost 子路径提供已生成的 `fusion/dist/`，用独立浏览器上下文测试首次加载与升级。旧版场景只在 HTTP 响应中替换缓存版本，随后逐个换回原始 Worker，检查接管范围、旧缓存清理、断网重载和其他缓存保留。不会改写 dist，也不替代 `site-smoke.cjs` 的 VM 测试。
+
+ZIP 回归用例取自 [DS-WHITE dd54d65](https://github.com/Itasca727/DS-WHITE/commit/dd54d65b37bae7f6661f6682d81a83319f5a34d0) 的测试思路。固定的功能提交没有这份测试，构建在覆盖脚本完成后将用例复制到 `base/tests/`，随已有测试一起运行。它使用生成源码中的 ZIP 读写器和图片识别模块，核对中文会话、附件路径和 PNG 原始字节。可在 `base/` 下单独执行 `node --experimental-strip-types --test tests/browser-archive.test.mjs`。
