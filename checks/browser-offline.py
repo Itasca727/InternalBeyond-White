@@ -97,14 +97,17 @@ def inventory(page):
 
 
 def mount(page, url):
-    # Use the application's own launcher, independent of the current IB desktop.
-    # A fresh profile may show the default, password-free welcome screen.
-    page.evaluate("document.querySelector('#lockscr .lk-home')?.click()")
-    page.locator('#lockscr').wait_for(state='detached')
+    # Use the actual same-origin iframe URL, independently of the animated
+    # IB welcome screen. site-smoke.cjs separately exercises launcher behavior.
     with page.expect_response(lambda r: r.url == url and r.request.is_navigation_request()) as nav:
-        page.locator('#dswi-shell-open').evaluate('button => button.click()')
+        page.evaluate("""url => {
+            const frame = document.createElement('iframe');
+            frame.id = 'offline-test-frame';
+            frame.src = url;
+            document.body.append(frame);
+        }""", url)
     assert nav.value.ok
-    frame = page.locator('#dswi-shell-frame').element_handle().content_frame()
+    frame = page.locator('#offline-test-frame').element_handle().content_frame()
     assert frame
     frame.wait_for_selector('#root > *', state='attached')
     return frame, nav.value.from_service_worker
@@ -133,6 +136,7 @@ def exercise(browser, upgrade_case):
                 (await navigator.serviceWorker.getRegistration(url))?.scope === scope
             ''', arg=[entry, root])
             assert page.locator('#dswi-shell-frame').count() == 0
+            assert './white/index.html' in (DIST / 'index.html').read_text()
             # A different app already cached these exact navigation URLs.
             page.evaluate("""async ([name, ...urls]) => {
                 const c = await caches.open(name);
